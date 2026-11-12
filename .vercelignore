@@ -1,0 +1,4 @@
+# Não publicar cópias antigas nem documentação interna no site
+versao estavel/
+design system/
+*.md
