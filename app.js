@@ -86,7 +86,7 @@ function cal(uid,adm){const box=h('div'),td=new Date().toLocaleDateString('sv-SE
  box.load();return box}
 async function autoSchedPanel(dept,name,m,reload){
  const box=h('div'),msg=h('small',{class:'auto-msg'});
- let B=null,G=null,includeChief=true;
+ let B=null,G=null;
  const step1=h('section',{class:'auto-step'}),step2=h('section',{class:'auto-step'}),step3=h('section',{class:'auto-step'}),prevWrap=h('div');
  const steps=h('div',{class:'auto-steps'},...[['1','Cobertura'],['2','Equipa'],['3','Confirmar']].map(([n,t],i)=>h('span',{class:i===0?'on':'',onclick:()=>{[step1,step2,step3][i].scrollIntoView({block:'start'});setStep(i+1)}},`${n}. ${t}`)));
  let teamInputs=[];
@@ -97,14 +97,14 @@ async function autoSchedPanel(dept,name,m,reload){
   const R=Object.fromEntries(B.rules.map(r=>[r.wd+':'+r.shift,r.need]));
   const rows=B.shifts.filter(s=>!s.extra).map(s=>h('tr',{},h('td',{},h('b',{},s.name),h('small',{},` ${s.start}-${s.end}`)),...WD.map((_,wd)=>h('td',{},num(R[wd+':'+s.id]??0,{'data-wd':wd,'data-shift':s.id})))));
   const table=h('table',{class:'tb auto-rules'},h('tr',{},h('th',{},'Turno'),...WD.map(x=>h('th',{},x))),...rows);
-  const extras=B.shifts.map(s=>{const cb=h('input',{type:'checkbox'});cb.checked=!!s.extra;cb.onchange=()=>{syncCoverage();s.extra=cb.checked;drawCoverage()};return h('label',{class:'auto-check'},cb,`${s.name} (${s.start}-${s.end})`)});
+  const extraSel=h('select',{class:'auto-extra-select'},h('option',{value:''},'Nenhum'),...B.shifts.map(s=>h('option',{value:s.id},`${s.name} (${s.start}-${s.end})`)));
+  extraSel.value=String((B.shifts.find(s=>s.extra)||{}).id||'');
+  extraSel.onchange=()=>{syncCoverage();const id=Number(extraSel.value)||0;B.shifts.forEach(s=>s.extra=s.id===id);drawCoverage()};
   const fill=(v,all)=>step1.querySelectorAll('input[data-wd]').forEach(i=>{if(all||+i.dataset.wd<=4)i.value=v});
   const save=btn('Guardar cobertura',async()=>{await saveRules();msg.textContent='Cobertura guardada.'});
-  step1.replaceChildren(h('div',{class:'auto-step-head'},h('b',{},'1'),h('h4',{},'Quem precisas em cada turno?')),h('p',{class:'auto-lead'},'Indica quantas pessoas são necessárias em cada turno, em cada dia. Usa 0 nos dias em que o turno não funciona. O turno complementar só entra para completar os dias mínimos.'),...(B.shifts.length?[h('div',{class:'sc'},table),h('div',{class:'auto-extra'},h('b',{},'Turnos complementares'),h('small',{},'Servem apenas para completar os dias mínimos de trabalho. Normalmente é o Intermédio.'),...extras),h('div',{class:'auto-actions'},btn('Preencher 1 em Seg–Sex',()=>fill(1)),btn('Limpar',()=>fill(0,true)),save)]:[h('p',{class:'X'},'Cria primeiro os turnos do departamento (abaixo).')]));
+  step1.replaceChildren(h('div',{class:'auto-step-head'},h('b',{},'1'),h('h4',{},'Quem precisas em cada turno?')),h('p',{class:'auto-lead'},'Indica quantas pessoas são necessárias em cada turno, em cada dia. Usa 0 nos dias em que o turno não funciona. O turno complementar só entra para completar os dias mínimos.'),...(B.shifts.length?[h('div',{class:'sc'},table),h('div',{class:'auto-extra'},h('b',{},'Turno complementar'),h('small',{},'Só entra para completar os dias mínimos de trabalho. Normalmente é o Intermédio.'),h('label',{class:'auto-check'},'Turno: ',extraSel)),h('div',{class:'auto-actions'},btn('Preencher 1 em Seg–Sex',()=>fill(1)),btn('Limpar',()=>fill(0,true)),save)]:[h('p',{class:'X'},'Cria primeiro os turnos do departamento (abaixo).')]));
  };
  const drawTeam=()=>{
-  includeChief=!!B.cfg.include_chief;
-  const chief=h('input',{type:'checkbox'});chief.checked=includeChief;chief.onchange=()=>includeChief=chief.checked;
   teamInputs=B.users.map(u=>{
    const days=num(u.work_days??22);days.min=0;days.max=31;
    const cycle=h('input',{type:'date',value:u.cycle_start||''});
@@ -115,9 +115,9 @@ async function autoSchedPanel(dept,name,m,reload){
   });
   const all=h('input',{type:'number',min:0,max:31,value:22});
   const table=h('table',{class:'tb auto-team'},h('tr',{},h('th',{},'Colaborador'),h('th',{},'Dias mínimos/mês'),h('th',{},'Início da escala'),h('th',{},'Estado')),...teamInputs.map(x=>x.tr));
-  step2.replaceChildren(h('div',{class:'auto-step-head'},h('b',{},'2'),h('h4',{},'Dias mínimos e início da escala')),h('p',{class:'auto-lead'},'Define o mínimo de dias de trabalho por mês. Se souberes o primeiro dia do bloco de 4 dias de trabalho, indica-o em “Início da escala”; se ficar vazio, a app distribui automaticamente.'),...(B.users.length?[h('div',{class:'sc'},table),h('div',{class:'auto-actions'},h('span',{class:'auto-bulk'},'Definir todos para',all,btn('Aplicar a todos',()=>teamInputs.forEach(x=>x.days.value=all.value))),btn('Guardar equipa',async()=>{await saveTeam();msg.textContent='Equipa guardada.'})),h('label',{class:'auto-check'},chief,'Incluir o chefe na geração')]:[h('p',{class:'X'},'Este departamento ainda não tem colaboradores ativos.')]));
+  step2.replaceChildren(h('div',{class:'auto-step-head'},h('b',{},'2'),h('h4',{},'Dias mínimos e início da escala')),h('p',{class:'auto-lead'},'Define o mínimo de dias de trabalho por mês. Se souberes o primeiro dia do bloco de 4 dias de trabalho, indica-o em “Início da escala”; se ficar vazio, a app distribui automaticamente.'),...(B.users.length?[h('div',{class:'sc'},table),h('div',{class:'auto-actions'},h('span',{class:'auto-bulk'},'Definir todos para',all,btn('Aplicar a todos',()=>teamInputs.forEach(x=>x.days.value=all.value))),btn('Guardar equipa',async()=>{await saveTeam();msg.textContent='Equipa guardada.'})),h('small',{class:'auto-note'},'O colaborador marcado como chefe e o turno “Chefe” não entram na geração automática.')]:[h('p',{class:'X'},'Este departamento ainda não tem colaboradores ativos.')]));
  };
- const saveRules=async()=>api(`autorules/${dept}`,{rules:[...step1.querySelectorAll('input[data-wd]')].map(i=>({wd:+i.dataset.wd,shift:+i.dataset.shift,need:+i.value||0})),extra:B.shifts.filter(s=>s.extra).map(s=>s.id),cfg:{min_days:Number(B.cfg.min_days)||22,rest:2,max_consec:6,include_chief:includeChief,rotate:true}});
+ const saveRules=async()=>api(`autorules/${dept}`,{rules:[...step1.querySelectorAll('input[data-wd]')].map(i=>({wd:+i.dataset.wd,shift:+i.dataset.shift,need:+i.value||0})),extra:B.shifts.filter(s=>s.extra).map(s=>s.id),cfg:{min_days:Number(B.cfg.min_days)||22,rest:2,max_consec:6,include_chief:false,rotate:true}});
  const saveTeam=async()=>api(`autoteam/${dept}`,{users:teamInputs.map(x=>({id:x.id,days:+x.days.value,cycle:x.cycle.value||null}))});
  const apply=async()=>{if(!confirm('Substituir os turnos e folgas deste mês? As férias são mantidas.'))return;await api(`autosched/${dept}`,{m});alert('Horário aplicado');prevWrap.replaceChildren();await reload()};
  const mkApply=()=>{const b=btn('Aplicar este horário ao mês',apply);b.className='primary';return b};

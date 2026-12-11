@@ -1061,3 +1061,5 @@ p.X { color: var(--danger); font-weight: 600; }
   .auto-team th:nth-child(4), .auto-team td:nth-child(4) { display: none; }
   .auto-team input[type=date] { width: 130px; }
 }
+.auto-note { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.auto-extra select { width: auto; min-width: 220px; }
