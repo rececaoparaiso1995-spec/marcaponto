@@ -228,7 +228,7 @@ function notifCard(){
    h('p',{},'Estado: ',h('b',{},perm==='granted'&&sub?'Ativas':perm==='denied'?'Bloqueadas':'Desativadas')),
    perm==='denied'?h('small',{class:'X'},'As notificações estão bloqueadas nas definições do browser.'):null,
    (!standalone&&/iPhone|iPad|iPod/.test(navigator.userAgent))?h('small',{},'No iPhone/iPad, adiciona primeiro a app ao ecrã principal (Partilhar → Adicionar ao ecrã principal) para ativar notificações.'):null,
-   perm==='granted'&&sub?btn('Desativar notificações',async()=>{await api('push/unsub',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();draw()}):activate
+   perm==='granted'&&sub?h('p',{},btn('Enviar teste',async()=>{await api('push/test',{});alert('Notificação de teste enviada')}),btn('Desativar notificações',async()=>{await api('push/unsub',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();draw()})):activate
   ].filter(x=>x!=null&&x!==false));
   if(perm==='granted'&&sub)api('push/sub',{sub:sub.toJSON()}).catch(()=>{});
  };

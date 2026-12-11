@@ -1079,3 +1079,10 @@ p.X { color: var(--danger); font-weight: 600; }
 @media (max-width: 700px) {
   .edit-shift-name { min-width: 100%; }
 }
+/* Correções de interface admin */
+.admin-main { margin: 0 auto; }
+table td > button { margin: 2px 6px 2px 0; }
+table td > button:last-child { margin-right: 0; }
+table td > select { width: auto; min-width: 150px; max-width: 220px; }
+.card button + button,
+.admin-main p > button + button { margin-left: 6px; }
