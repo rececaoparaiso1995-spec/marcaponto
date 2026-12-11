@@ -81,11 +81,11 @@ async function autoSchedPanel(dept,name,m,reload){
  const draw=()=>{
   const R=Object.fromEntries(B.rules.map(r=>[r.wd+':'+r.shift,r.need]));
   const table=h('table',{class:'tb',style:'width:100%'},h('tr',{},h('th',{style:'min-width:200px;text-align:left'},'Turno'),...WD.map(x=>h('th',{style:'text-align:center'},x))),...B.shifts.map(s=>{
-   const cb=h('input',{type:'checkbox','data-extra':s.id});cb.checked=!!s.extra;
+   const cb=h('input',{type:'checkbox','data-extra':s.id,style:'width:auto;margin:0'});cb.checked=!!s.extra;
    const cells=[];for(let wd=0;wd<7;wd++){const i=h('input',{type:'number',min:0,max:20,value:R[wd+':'+s.id]??0,'data-wd':wd,'data-shift':s.id,style:'width:58px;padding:6px;text-align:center'});i.disabled=cb.checked;cells.push(h('td',{style:'text-align:center'},i))}
    cb.onchange=()=>cells.forEach(td=>td.firstChild.disabled=cb.checked);
    return h('tr',{},h('td',{style:'min-width:200px;text-align:left;white-space:nowrap'},h('label',{style:'display:inline-flex;align-items:center;gap:6px'},cb,h('b',{},s.name),` ${s.start}-${s.end}`),cb.checked?h('small',{},' complementar'):null),...cells)}));
-  const min=h('input',{type:'number',min:0,max:31,value:B.cfg.min_days??22,style:'width:70px;padding:6px'}),rest=h('input',{type:'number',min:0,max:4,value:B.cfg.rest??2,style:'width:70px;padding:6px'}),max=h('input',{type:'number',min:1,max:7,value:B.cfg.max_consec??6,style:'width:70px;padding:6px'}),chief=h('input',{type:'checkbox'}),rot=h('input',{type:'checkbox'});
+  const min=h('input',{type:'number',min:0,max:31,value:B.cfg.min_days??22,style:'width:70px;padding:6px'}),rest=h('input',{type:'number',min:0,max:4,value:B.cfg.rest??2,style:'width:70px;padding:6px'}),max=h('input',{type:'number',min:1,max:7,value:B.cfg.max_consec??6,style:'width:70px;padding:6px'}),chief=h('input',{type:'checkbox',style:'width:auto'}),rot=h('input',{type:'checkbox',style:'width:auto'});
   chief.checked=!!B.cfg.include_chief;rot.checked=!!B.cfg.rotate;
   const collect=()=>({rules:[...rulesWrap.querySelectorAll('input[data-wd]')].filter(i=>!i.disabled).map(i=>({wd:+i.dataset.wd,shift:+i.dataset.shift,need:+i.value||0})),extra:[...rulesWrap.querySelectorAll('input[data-extra]')].filter(c=>c.checked).map(c=>+c.dataset.extra),cfg:{min_days:+min.value,rest:+rest.value,max_consec:+max.value,include_chief:chief.checked,rotate:rot.checked}});
   const save=async()=>{await api(`autorules/${dept}`,collect());msg.textContent='Regras guardadas.'};
