@@ -145,10 +145,12 @@ async function autoSchedPanel(dept,name,m,reload){
 function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date().toLocaleDateString('sv-SE'),sn=h('input',{placeholder:'Turno (ex: Manhã)',maxlength:30}),s1=h('input',{type:'time'}),s2=h('input',{type:'time'}),b1=h('input',{type:'time'}),b2=h('input',{type:'time'});let m=td.slice(0,7),D={r:[],sh:[],us:[]};
  const go=n=>{const[y,mo]=m.split('-').map(Number),d=new Date(y,mo-1+n,1);m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');box.load()};
  const edit=ds=>{
- const rows=D.r.filter(x=>x.day===ds),vac=new Set(rows.filter(x=>x.type==='V').map(x=>x.uid)),avByUser={};
+ const rows=D.r.filter(x=>x.day===ds),vac=new Set(rows.filter(x=>x.type==='V').map(x=>x.uid)),avByUser={},cell=box.querySelector('.d[data-day="'+ds+'"]');
  const isChiefShift=s=>String(s.name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes('chefe');
  for(const a of D.av||[])if(a.d1<=ds&&a.d2>=ds)(avByUser[a.uid]=avByUser[a.uid]||[]).push(a);
  const custom=rows.filter(x=>x.type==='T'&&!D.sh.some(s=>s.start===x.start&&s.end===x.end)).map(x=>(D.us.find(u=>u.id===x.uid)||{}).name).filter(Boolean);
+ const target={};
+ for(const x of rows)if(x.type==='T'){const u=D.us.find(u=>u.id===x.uid);if(!u)continue;const m=D.sh.filter(s=>s.start===x.start&&s.end===x.end),pick=u.chief?(m.find(isChiefShift)||m.find(s=>!isChiefShift(s))):m.find(s=>!isChiefShift(s));if(pick&&target[u.id]==null)target[u.id]=pick.id}
  const boxes={},shiftRows=[],folga=h('p',{class:'sum'}),avNote=h('div'),status=h('small',{class:'auto-status'},'Guardado automaticamente');
  let timer=null,lastKey='',chain=Promise.resolve();
  const refresh=()=>{
@@ -162,13 +164,14 @@ function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date(
    else{const sr=shiftRows.find(x=>x.shift.id===a.sh);if(sr&&sr.boxes.some(b=>b.uid===u.id&&b.cb.checked))warns.push(`${u.name}: não pode ${sr.shift.name}`)}
   }}
   avNote.replaceChildren(...(warns.length?[h('small',{class:'X'},'⚠ '+warns.join(' · '))]:[]),...(custom.length?[h('small',{class:'X'},'⚠ Turnos personalizados sem correspondência nos turnos definidos: '+custom.join(', ')+'. Ao guardar, ficam de folga.')]:[]));
+  syncCell();
  };
  for(const s of D.sh){
   const chiefShift=isChiefShift(s),people=chiefShift?D.us.filter(u=>u.chief):D.us,sr={shift:s,boxes:[]};
   for(const u of people){
    if(vac.has(u.id))continue;
    const cb=h('input',{type:'checkbox'});
-   cb.checked=rows.some(x=>x.uid===u.id&&x.type==='T'&&x.start===s.start&&x.end===s.end);
+   cb.checked=target[u.id]===s.id;
    cb.onchange=()=>{if(cb.checked)(boxes[u.id]||[]).forEach(x=>{if(x!==cb)x.checked=false});refresh();queue()};
    (boxes[u.id]=boxes[u.id]||[]).push(cb);
    sr.boxes.push({uid:u.id,cb});
@@ -179,15 +182,22 @@ function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date(
  const saveNow=()=>{chain=chain.catch(()=>{}).then(async()=>{const k=JSON.stringify(payload());if(k===lastKey)return;status.textContent='A guardar…';try{await api('deptday/'+id,{day:ds,a:payload()});lastKey=k;status.textContent='Guardado automaticamente'}catch(x){status.textContent='Erro ao guardar: '+x.message;throw x}});return chain};
  const queue=()=>{clearTimeout(timer);timer=setTimeout(()=>{saveNow().catch(()=>{})},350)};
  const flush=async()=>{clearTimeout(timer);await saveNow()};
+ const syncCell=()=>{
+  if(!cell)return;
+  const items=payload().map(x=>{const sh=D.sh.find(s=>s.id===x.shift),u=D.us.find(u=>u.id===x.uid);return sh&&u?{sh,u}:null}).filter(Boolean).sort((a,b)=>a.sh.start.localeCompare(b.sh.start)||a.u.name.localeCompare(b.u.name));
+  const shifts=new Set(items.map(x=>x.sh.start+'-'+x.sh.end)),k=shifts.size,warn=!!((items.length+vac.size)&&k<2);
+  cell.classList.toggle('X',warn);
+  cell.replaceChildren(h('b',{},Number(ds.slice(8))),...(warn?[h('small',{},k?'⚠ Só 1 turno':'⚠ Sem turnos')]:[]),...items.map(x=>h('small',{class:'T'},`${x.u.name} ${x.sh.start||''}-${x.sh.end||''}`)),...D.us.filter(u=>vac.has(u.id)).map(u=>h('small',{class:'V'},'Férias: '+u.name)));
+ };
  lastKey=JSON.stringify(payload());
  const shiftsEl=h('div',{class:'edit-shifts'},...shiftRows.map(sr=>h('div',{class:'edit-shift'},h('div',{class:'edit-shift-name'},h('b',{},sr.shift.name),` ${sr.shift.start}-${sr.shift.end}`),h('div',{class:'edit-people'},...(sr.boxes.length?sr.boxes.map(b=>{const u=D.us.find(x=>x.id===b.uid),bad=!u.chief&&(avByUser[u.id]||[]).some(a=>a.sh===sr.shift.id||a.sh==null);return h('label',{class:'edit-person'+(bad?' X':'')},b.cb,u.name)}):[h('small',{class:'auto-status'},isChiefShift(sr.shift)?'Sem chefe definido':'Sem colaboradores')])))));
- ed.replaceChildren(h('h4',{},`Dia ${ds}`),D.sh.length?shiftsEl:h('p',{},'Crie primeiro os turnos do departamento (abaixo).'),...(D.sh.length?[folga]:[]),avNote,h('p',{},status,btn('Fechar',async()=>{await flush();ed.replaceChildren();box.load()})));
+ ed.replaceChildren(h('h4',{},`Dia ${ds}`),D.sh.length?shiftsEl:h('p',{},'Crie primeiro os turnos do departamento (abaixo).'),...(D.sh.length?[folga]:[]),avNote,h('p',{},status,btn('Fechar',async()=>{await flush();ed.replaceChildren()})));
  refresh();
 };
 box.load=async()=>{try{D=await api(`deptmonth/${id}?m=${m}`);const by={};D.r.forEach(x=>(by[x.day]=by[x.day]||[]).push(x));const[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate(),f=(new Date(y,mo-1,1).getDay()+6)%7;
    const g=h('div',{class:'g w'},...'Seg Ter Qua Qui Sex Sáb Dom'.split(' ').map(x=>h('b',{},x)),...Array(f).fill(0).map(()=>h('i')));
    const bad=[];for(let i=1;i<=n;i++){const ds=`${m}-${String(i).padStart(2,'0')}`,L=by[ds]||[],k=new Set(L.filter(x=>x.type==='T').map(x=>(x.start||'')+'-'+(x.end||''))).size,w=!!(L.length&&k<2);if(w)bad.push(i);
-    g.append(h('div',{class:'d dd'+(w?' X':'')+(ds===td?' now':''),onclick:()=>edit(ds)},h('b',{},i),w&&h('small',{},k?'⚠ Só 1 turno':'⚠ Sem turnos'),...L.filter(x=>x.type==='T').map(x=>h('small',{class:'T'},`${x.name} ${x.start||''}-${x.end||''}`)),...L.filter(x=>x.type==='V').map(x=>h('small',{class:'V'},`Férias: ${x.name}`))))}
+    g.append(h('div',{class:'d dd'+(w?' X':'')+(ds===td?' now':''),'data-day':ds,onclick:()=>edit(ds)},h('b',{},i),w&&h('small',{},k?'⚠ Só 1 turno':'⚠ Sem turnos'),...L.filter(x=>x.type==='T').map(x=>h('small',{class:'T'},`${x.name} ${x.start||''}-${x.end||''}`)),...L.filter(x=>x.type==='V').map(x=>h('small',{class:'V'},`Férias: ${x.name}`))))}
    ed.replaceChildren();
    box.replaceChildren(h('h3',{},name),h('div',{class:'semana-header'},h('button',{class:'btn-seta',type:'button',onclick:()=>go(-1)},'‹'),h('div',{class:'semana-label'},m),h('button',{class:'btn-seta',type:'button',onclick:()=>go(1)},'›')),...(bad.length?[h('p',{class:'X'},`⚠ ${bad.length} dia(s) com cobertura insuficiente (menos de 2 turnos): ${bad.join(', ')}`)]:[]),h('div',{class:'sc'},g),h('small',{},'Clique num dia para atribuir turnos. Quem não for atribuído fica de folga; as férias não são alteradas.'),h('div',{class:'auto-open'},h('button',{class:'primary',type:'button',onclick:async()=>{if(auto.firstChild)auto.replaceChildren();else auto.append(await autoSchedPanel(id,name,m,box.load));auto.scrollIntoView({block:'start'})}},'Gerar horário automático')),ed,
     h('div',{},h('b',{},'Turnos: '),...D.sh.map(x=>h('span',{},`${x.name} ${x.start}-${x.end}${x.brk_s?` (intervalo ${x.brk_s}-${x.brk_e})`:''} `,btn('✕',async()=>{await api(`shifts/${x.id}/del`,{});box.load()}),' ')),h('p',{},sn,'Início ',s1,' Fim ',s2,' Intervalo de descanso (opcional): ',b1,' até ',b2,btn('Adicionar turno',async()=>{await api('shifts',{dept:id,name:sn.value,start:s1.value,end:s2.value,bs:b1.value||null,be:b2.value||null});sn.value=s1.value=s2.value=b1.value=b2.value='';box.load()}))),
