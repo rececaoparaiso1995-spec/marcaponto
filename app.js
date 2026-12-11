@@ -211,9 +211,10 @@ const b64uToU8=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/
 function notifCard(){
  const box=h('div',{class:'card'}),body=h('div');
  const draw=async()=>{
-  const supported='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+  const supported='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window,standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standalone){body.replaceChildren(h('p',{},'No iPhone/iPad, adiciona primeiro a app ao ecrã principal (Partilhar → Adicionar ao ecrã principal) para ativar notificações.'));return}
   if(!supported){body.replaceChildren(h('p',{},'Este dispositivo/browser não suporta notificações push.'));return}
-  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone,reg=await navigator.serviceWorker.ready.catch(()=>null),sub=reg?await reg.pushManager.getSubscription().catch(()=>null):null,perm=Notification.permission;
+  const reg=await navigator.serviceWorker.ready.catch(()=>null),sub=reg?await reg.pushManager.getSubscription().catch(()=>null):null,perm=Notification.permission;
   const activate=btn('Ativar notificações',async()=>{
    if(perm==='denied')throw Error('As notificações estão bloqueadas. Ativa-as nas definições do browser.');
    const p=await Notification.requestPermission();if(p!=='granted')throw Error('Permissão recusada');
@@ -238,7 +239,7 @@ function pPonto(m){const st=h('p',{class:'today-status'}),b=h('button',{class:'b
  const vr=h('div'),a=h('input',{type:'date'}),z=h('input',{type:'date'});
  async function lv(){const d=await api('vr');vr.replaceChildren(h('p',{class:'sum'},vs(d.s)),...d.r.map(x=>h('div',{},`${x.d1} → ${x.d2}: ${{pend:'pendente',ok:'aprovado',no:'recusado',can:'cancelado'}[x.st]} `,x.st==='pend'&&btn('Cancelar',async()=>{await api(`vr/${x.id}/cancel`,{});lv()}))))}
  const jd=h('input',{type:'date',max:td0()}),jfile=h('input',{type:'file',accept:'image/*'}),jf=h('p',{},jd,jfile,btn('Enviar justificação',async()=>{if(!jd.value||!jfile.files[0])throw Error('Escolha o dia e a foto');const fd=new FormData();fd.append('day',jd.value);fd.append('file',await shrink(jfile.files[0]),'j.jpg');await api('justify',fd);jfile.value='';alert('Justificação enviada');c.load()}));
- m.append(h('section',{class:'active'},st,c,h('h3',{},'Justificar falta ou atraso'),jf,h('h3',{},'Pedir férias'),h('p',{},a,z,btn('Pedir',async()=>{await api('vr',{from:a.value,to:z.value});lv()})),vr,notifCard()),h('div',{class:'fixo-bottom'},b));t().catch(()=>{});lv().catch(()=>{})}
+ m.append(h('section',{class:'active'},st,c,notifCard(),h('h3',{},'Justificar falta ou atraso'),jf,h('h3',{},'Pedir férias'),h('p',{},a,z,btn('Pedir',async()=>{await api('vr',{from:a.value,to:z.value});lv()})),vr),h('div',{class:'fixo-bottom'},b));t().catch(()=>{});lv().catch(()=>{})}
 function user(){const changed=PAGE!=='u:'+UP;PAGE='u:'+UP;document.body.className='';let m=U_MAIN;if(!live(U_NAV)||!live(m)){U_NAV=utabs();U_MAIN=h('main',{class:'app-main'});show(head(),U_NAV,U_MAIN);m=U_MAIN}else{m=h('main',{class:'app-main'});swapMain(U_MAIN,m);U_MAIN=m}tabTo(U_NAV,UP);if(changed){revealTab(U_NAV);scrollTo(0,0)}U_BADGE&&(U_BADGE.hidden=!U_BADGE.textContent);if(UP==='ponto')pPonto(m);else(UP==='form'?pForm(m,false):UP==='av'?pAv(m):pRec(m)).catch(x=>alert(x.message))}
 const link=t=>prompt('Envie este link ao utilizador (válido 48h):',location.origin+location.pathname+'#invite='+t);
 let AP='inicio',TM=0;
