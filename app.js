@@ -144,11 +144,40 @@ async function autoSchedPanel(dept,name,m,reload){
 }
 function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date().toLocaleDateString('sv-SE'),sn=h('input',{placeholder:'Turno (ex: Manhã)',maxlength:30}),s1=h('input',{type:'time'}),s2=h('input',{type:'time'}),b1=h('input',{type:'time'}),b2=h('input',{type:'time'});let m=td.slice(0,7),D={r:[],sh:[],us:[]};
  const go=n=>{const[y,mo]=m.split('-').map(Number),d=new Date(y,mo-1+n,1);m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');box.load()};
- const edit=ds=>{const rows=D.r.filter(x=>x.day===ds),sels=D.us.map(u=>{const r=rows.find(x=>x.uid===u.id),vac=r&&r.type==='V',s=h('select',{},h('option',{value:0},'Folga'),...D.sh.map(x=>h('option',{value:x.id},`${x.name} ${x.start}-${x.end}`)));
-   if(vac){s.replaceChildren(h('option',{},'Férias'));s.disabled=true}else if(r&&r.type==='T'){const c=D.sh.find(x=>x.start===r.start&&x.end===r.end);if(c)s.value=c.id;else{s.append(h('option',{value:-1},`Manter ${r.start||''}-${r.end||''}`));s.value=-1}}
-   return[u,s,vac]});
-   ed.replaceChildren(h('h4',{},`Dia ${ds}`),D.sh.length?null:h('p',{},'Crie primeiro os turnos do departamento (abaixo).'),...sels.map(([u,s])=>h('div',{},u.name+': ',s,...(D.av||[]).filter(a=>a.uid===u.id&&a.d1<=ds&&a.d2>=ds).map(a=>h('small',{class:'X'},` ⚠ ${a.sh?'não pode o turno '+((D.sh.find(t=>t.id===a.sh)||{}).name||''):'pediu folga'}`)))),btn('Guardar dia',async()=>{await api('deptday/'+id,{day:ds,a:sels.filter(x=>!x[2]).map(([u,s])=>({uid:u.id,shift:Number(s.value)}))});box.load()}),btn('Fechar',()=>ed.replaceChildren()))};
- box.load=async()=>{try{D=await api(`deptmonth/${id}?m=${m}`);const by={};D.r.forEach(x=>(by[x.day]=by[x.day]||[]).push(x));const[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate(),f=(new Date(y,mo-1,1).getDay()+6)%7;
+ const edit=ds=>{
+ const rows=D.r.filter(x=>x.day===ds),vac=new Set(rows.filter(x=>x.type==='V').map(x=>x.uid)),avByUser={};
+ for(const a of D.av||[])if(a.d1<=ds&&a.d2>=ds)(avByUser[a.uid]=avByUser[a.uid]||[]).push(a);
+ const custom=rows.filter(x=>x.type==='T'&&!D.sh.some(s=>s.start===x.start&&s.end===x.end)).map(x=>(D.us.find(u=>u.id===x.uid)||{}).name).filter(Boolean);
+ const boxes={},shiftRows=[],folga=h('p',{class:'sum'}),avNote=h('div');
+ const refresh=()=>{
+  const assigned=new Set();
+  for(const sr of shiftRows)for(const b of sr.boxes)if(b.cb.checked)assigned.add(b.uid);
+  const off=D.us.filter(u=>!vac.has(u.id)&&!assigned.has(u.id)).map(u=>u.name),fer=D.us.filter(u=>vac.has(u.id)).map(u=>u.name);
+  folga.textContent='Folga automática: '+(off.length?off.join(', '):'—')+(fer.length?' · Férias: '+fer.join(', '):'');
+  const warns=[];
+  for(const u of D.us){if(vac.has(u.id))continue;for(const a of avByUser[u.id]||[]){
+   if(a.sh==null)warns.push(`${u.name}: pediu folga`);
+   else{const sr=shiftRows.find(x=>x.shift.id===a.sh);if(sr&&sr.boxes.some(b=>b.uid===u.id&&b.cb.checked))warns.push(`${u.name}: não pode ${sr.shift.name}`)}
+  }}
+  avNote.replaceChildren(...(warns.length?[h('small',{class:'X'},'⚠ '+warns.join(' · '))]:[]),...(custom.length?[h('small',{class:'X'},'⚠ Turnos personalizados sem correspondência nos turnos definidos: '+custom.join(', ')+'. Ao guardar, ficam de folga.')]:[]));
+ };
+ for(const s of D.sh){
+  const sr={shift:s,boxes:[]};
+  for(const u of D.us){
+   if(vac.has(u.id))continue;
+   const cb=h('input',{type:'checkbox'});
+   cb.checked=rows.some(x=>x.uid===u.id&&x.type==='T'&&x.start===s.start&&x.end===s.end);
+   cb.onchange=()=>{if(cb.checked)(boxes[u.id]||[]).forEach(x=>{if(x!==cb)x.checked=false});refresh()};
+   (boxes[u.id]=boxes[u.id]||[]).push(cb);
+   sr.boxes.push({uid:u.id,cb});
+  }
+  shiftRows.push(sr);
+ }
+ const shiftsEl=h('div',{class:'edit-shifts'},...shiftRows.map(sr=>h('div',{class:'edit-shift'},h('div',{class:'edit-shift-name'},h('b',{},sr.shift.name),` ${sr.shift.start}-${sr.shift.end}`),h('div',{class:'edit-people'},...sr.boxes.map(b=>{const u=D.us.find(x=>x.id===b.uid),bad=(avByUser[u.id]||[]).some(a=>a.sh===sr.shift.id||a.sh==null);return h('label',{class:'edit-person'+(bad?' X':'')},b.cb,u.name)})))));
+ ed.replaceChildren(h('h4',{},`Dia ${ds}`),D.sh.length?shiftsEl:h('p',{},'Crie primeiro os turnos do departamento (abaixo).'),D.sh.length?folga:null,avNote,btn('Guardar dia',async()=>{const a=[];for(const sr of shiftRows)for(const b of sr.boxes)if(b.cb.checked)a.push({uid:b.uid,shift:sr.shift.id});await api('deptday/'+id,{day:ds,a});box.load()}),btn('Fechar',()=>ed.replaceChildren()));
+ refresh();
+};
+box.load=async()=>{try{D=await api(`deptmonth/${id}?m=${m}`);const by={};D.r.forEach(x=>(by[x.day]=by[x.day]||[]).push(x));const[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate(),f=(new Date(y,mo-1,1).getDay()+6)%7;
    const g=h('div',{class:'g w'},...'Seg Ter Qua Qui Sex Sáb Dom'.split(' ').map(x=>h('b',{},x)),...Array(f).fill(0).map(()=>h('i')));
    const bad=[];for(let i=1;i<=n;i++){const ds=`${m}-${String(i).padStart(2,'0')}`,L=by[ds]||[],k=new Set(L.filter(x=>x.type==='T').map(x=>(x.start||'')+'-'+(x.end||''))).size,w=!!(L.length&&k<2);if(w)bad.push(i);
     g.append(h('div',{class:'d dd'+(w?' X':'')+(ds===td?' now':''),onclick:()=>edit(ds)},h('b',{},i),w&&h('small',{},k?'⚠ Só 1 turno':'⚠ Sem turnos'),...L.filter(x=>x.type==='T').map(x=>h('small',{class:'T'},`${x.name} ${x.start||''}-${x.end||''}`)),...L.filter(x=>x.type==='V').map(x=>h('small',{class:'V'},`Férias: ${x.name}`))))}
