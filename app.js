@@ -146,6 +146,7 @@ function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date(
  const go=n=>{const[y,mo]=m.split('-').map(Number),d=new Date(y,mo-1+n,1);m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');box.load()};
  const edit=ds=>{
  const rows=D.r.filter(x=>x.day===ds),vac=new Set(rows.filter(x=>x.type==='V').map(x=>x.uid)),avByUser={};
+ const isChiefShift=s=>String(s.name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes('chefe');
  for(const a of D.av||[])if(a.d1<=ds&&a.d2>=ds)(avByUser[a.uid]=avByUser[a.uid]||[]).push(a);
  const custom=rows.filter(x=>x.type==='T'&&!D.sh.some(s=>s.start===x.start&&s.end===x.end)).map(x=>(D.us.find(u=>u.id===x.uid)||{}).name).filter(Boolean);
  const boxes={},shiftRows=[],folga=h('p',{class:'sum'}),avNote=h('div');
@@ -155,15 +156,15 @@ function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date(
   const off=D.us.filter(u=>!vac.has(u.id)&&!assigned.has(u.id)).map(u=>u.name),fer=D.us.filter(u=>vac.has(u.id)).map(u=>u.name);
   folga.textContent='Folga automática: '+(off.length?off.join(', '):'—')+(fer.length?' · Férias: '+fer.join(', '):'');
   const warns=[];
-  for(const u of D.us){if(vac.has(u.id))continue;for(const a of avByUser[u.id]||[]){
+  for(const u of D.us){if(vac.has(u.id)||u.chief)continue;for(const a of avByUser[u.id]||[]){
    if(a.sh==null)warns.push(`${u.name}: pediu folga`);
    else{const sr=shiftRows.find(x=>x.shift.id===a.sh);if(sr&&sr.boxes.some(b=>b.uid===u.id&&b.cb.checked))warns.push(`${u.name}: não pode ${sr.shift.name}`)}
   }}
   avNote.replaceChildren(...(warns.length?[h('small',{class:'X'},'⚠ '+warns.join(' · '))]:[]),...(custom.length?[h('small',{class:'X'},'⚠ Turnos personalizados sem correspondência nos turnos definidos: '+custom.join(', ')+'. Ao guardar, ficam de folga.')]:[]));
  };
  for(const s of D.sh){
-  const sr={shift:s,boxes:[]};
-  for(const u of D.us){
+  const chiefShift=isChiefShift(s),people=chiefShift?D.us.filter(u=>u.chief):D.us,sr={shift:s,boxes:[]};
+  for(const u of people){
    if(vac.has(u.id))continue;
    const cb=h('input',{type:'checkbox'});
    cb.checked=rows.some(x=>x.uid===u.id&&x.type==='T'&&x.start===s.start&&x.end===s.end);
@@ -173,7 +174,7 @@ function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date(
   }
   shiftRows.push(sr);
  }
- const shiftsEl=h('div',{class:'edit-shifts'},...shiftRows.map(sr=>h('div',{class:'edit-shift'},h('div',{class:'edit-shift-name'},h('b',{},sr.shift.name),` ${sr.shift.start}-${sr.shift.end}`),h('div',{class:'edit-people'},...sr.boxes.map(b=>{const u=D.us.find(x=>x.id===b.uid),bad=(avByUser[u.id]||[]).some(a=>a.sh===sr.shift.id||a.sh==null);return h('label',{class:'edit-person'+(bad?' X':'')},b.cb,u.name)})))));
+ const shiftsEl=h('div',{class:'edit-shifts'},...shiftRows.map(sr=>h('div',{class:'edit-shift'},h('div',{class:'edit-shift-name'},h('b',{},sr.shift.name),` ${sr.shift.start}-${sr.shift.end}`),h('div',{class:'edit-people'},...(sr.boxes.length?sr.boxes.map(b=>{const u=D.us.find(x=>x.id===b.uid),bad=!u.chief&&(avByUser[u.id]||[]).some(a=>a.sh===sr.shift.id||a.sh==null);return h('label',{class:'edit-person'+(bad?' X':'')},b.cb,u.name)}):[h('small',{class:'auto-status'},isChiefShift(sr.shift)?'Sem chefe definido':'Sem colaboradores')])))));
  ed.replaceChildren(h('h4',{},`Dia ${ds}`),D.sh.length?shiftsEl:h('p',{},'Crie primeiro os turnos do departamento (abaixo).'),D.sh.length?folga:null,avNote,btn('Guardar dia',async()=>{const a=[];for(const sr of shiftRows)for(const b of sr.boxes)if(b.cb.checked)a.push({uid:b.uid,shift:sr.shift.id});await api('deptday/'+id,{day:ds,a});box.load()}),btn('Fechar',()=>ed.replaceChildren()));
  refresh();
 };
@@ -245,7 +246,7 @@ async function pUsers(m){const[d,e]=await Promise.all([api('users'),api('depts')
     const L=(await f.files[0].text()).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>l.trim()),rows=L.map(l=>l.split(/[;,\t]/).map(x=>x.trim())).map(r=>{const m=r[0].match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)r[0]=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return r}).filter(r=>/^\d{4}-\d{2}-\d{2}$/.test(r[0])).map(([day,type,start,end])=>({day,type:(type||'').toUpperCase(),start:start||null,end:end||null}));
     if(!rows.length)throw Error('Nenhuma linha válida no ficheiro');for(let i=0;i<rows.length;i+=400)await api('schedule/'+u.id,{rows:rows.slice(i,i+400)});alert(rows.length+' de '+L.length+' linhas gravadas');sel(u)})),
    h('p',{},h('b',{},'Férias: '),a,z,btn('Marcar',async()=>{const d=await api('vacation/'+u.id,{from:a.value,to:z.value});alert(d.n+' dias de férias');sel(u)})),
-   ve,trh,u.role==='user'?h('p',{},h('b',{},'Definir password: '),pwf(np),btn('Gerar',()=>{np.value=gen();np.type='text'}),btn('Guardar',async()=>{if(!np.value)throw Error('Escreva a password');const p=np.value;await api(`users/${u.id}/password`,{password:p});np.value='';np.type='password';alert(`Password definida para ${u.name}:\n${p}\nO colaborador pode mudá-la em "Mudar password".`)})):null,u.role==='user'?h('p',{},h('b',{},'Mapa de trabalho: '),inum,icat,icp,btn('Guardar',async()=>{await api(`users/${u.id}/profile`,{num:inum.value,cat:icat.value,cp:icp.value});u.num=inum.value||null;u.cat=icat.value||null;u.cp=icp.value||null;alert('Guardado')})):null,u.role==='user'?h('p',{},h('b',{},'Chefe do departamento: '),btn(u.chief?'Sim (remover)':'Não (tornar chefe)',async()=>{await api(`users/${u.id}/chief`,{chief:u.chief?0:1});u.chief=u.chief?0:1;sel(u)})):null,h('p',{},h('b',{},'Dias de férias por ano: '),vd,btn('Guardar',async()=>{await api(`users/${u.id}/vacdays`,{days:Number(vd.value)});u.vac_days=Number(vd.value);sel(u)})),h('p',{},h('b',{},'Dias de trabalho por mês: '),wdd,btn('Guardar',async()=>{await api(`users/${u.id}/workdays`,{days:Number(wdd.value)});u.work_days=Number(wdd.value);sel(u)})),h('p',{},h('b',{},'Início da escala 4-2-4-1 (1.º dia de trabalho): '),cs,btn('Guardar',async()=>{await api(`users/${u.id}/cyclestart`,{day:cs.value||null});u.cycle_start=cs.value||null;sel(u)}),btn('Limpar',async()=>{await api(`users/${u.id}/cyclestart`,{day:null});u.cycle_start=null;cs.value='';sel(u)})),
+   ve,trh,u.role==='user'?h('p',{},h('b',{},'Definir password: '),pwf(np),btn('Gerar',()=>{np.value=gen();np.type='text'}),btn('Guardar',async()=>{if(!np.value)throw Error('Escreva a password');const p=np.value;await api(`users/${u.id}/password`,{password:p});np.value='';np.type='password';alert(`Password definida para ${u.name}:\n${p}\nO colaborador pode mudá-la em "Mudar password".`)})):null,u.role==='user'?h('p',{},h('b',{},'Mapa de trabalho: '),inum,icat,icp,btn('Guardar',async()=>{await api(`users/${u.id}/profile`,{num:inum.value,cat:icat.value,cp:icp.value});u.num=inum.value||null;u.cat=icat.value||null;u.cp=icp.value||null;alert('Guardado')})):null,u.role==='user'?h('p',{},h('b',{},'Chefe do departamento: '),btn(u.chief?'Sim (remover)':'Não (tornar chefe)',async()=>{await api(`users/${u.id}/chief`,{chief:u.chief?0:1});u.chief=u.chief?0:1;sel(u)})):null,h('p',{},h('b',{},'Dias de férias por ano: '),vd,btn('Guardar',async()=>{await api(`users/${u.id}/vacdays`,{days:Number(vd.value)});u.vac_days=Number(vd.value);sel(u)})),...(u.role==='user'&&!u.chief?[h('p',{},h('b',{},'Dias de trabalho por mês: '),wdd,btn('Guardar',async()=>{await api(`users/${u.id}/workdays`,{days:Number(wdd.value)});u.work_days=Number(wdd.value);sel(u)})),h('p',{},h('b',{},'Início da escala 4-2-4-1 (1.º dia de trabalho): '),cs,btn('Guardar',async()=>{await api(`users/${u.id}/cyclestart`,{day:cs.value||null});u.cycle_start=cs.value||null;sel(u)}),btn('Limpar',async()=>{await api(`users/${u.id}/cyclestart`,{day:null});u.cycle_start=null;cs.value='';sel(u)}))]:[]),
    h('p',{},h('b',{},'Remover férias (para alterar, remove e marca de novo): '),a2,z2,btn('Remover',async()=>{if(!confirm('Remover as férias neste intervalo?'))return;const d=await api(`vacation/${u.id}/clear`,{from:a2.value,to:z2.value});alert(d.n+' dia(s) de férias removidos');sel(u)})))}
  const dsel=h('select',{},h('option',{value:''},'Sem departamento'),...ds.map(x=>h('option',{value:x.id},x.name))),ck=h('input',{type:'checkbox'}),ip=h('input',{type:'password',placeholder:'Password inicial (mín. 8)',maxlength:200,autocomplete:'off'});
  draw(d.users);m.append(h('h2',{},'Utilizadores'),h('div',{},nm,un,dsel,h('label',{},ck,' Chefe do departamento'),pwf(ip),btn('Gerar',()=>{ip.value=gen();ip.type='text'}),btn('Criar',async()=>{const uname=un.value,pwd=ip.value,d=await api('users',{name:nm.value,username:uname,dept:dsel.value||null,chief:ck.checked,password:pwd||undefined});nm.value=un.value=ip.value='';ip.type='password';ck.checked=false;if(d.set)alert(`Utilizador criado.\nUtilizador: ${uname.toLowerCase()}\nPassword inicial: ${pwd}\nO colaborador pode mudá-la em "Mudar password".`);else link(d.token);ref()})),list,det)}
