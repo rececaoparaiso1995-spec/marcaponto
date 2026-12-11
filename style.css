@@ -856,7 +856,11 @@ p.X { color: var(--danger); font-weight: 600; }
   .side-nav::-webkit-scrollbar { display: none; }
   .side-nav button { flex: none; min-height: 38px; white-space: nowrap; }
   .side-nav b { margin-left: 4px; }
-  .side-foot { display: none; }
+  .side-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--line); }
+  .side-foot .user-name { font-size: 13px; }
+  .side-foot .user-sub { display: none; }
+  .side-actions { flex-direction: row; gap: 6px; margin-top: 0; }
+  .side-actions button { width: auto; min-height: 34px; padding: 0 10px; }
   .admin-main { padding: 20px var(--pad) 48px; }
   .admin-main > h2:first-child, .admin-main .section-head h2 { font-size: 24px; }
 }

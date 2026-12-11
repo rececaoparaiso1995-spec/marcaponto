@@ -133,7 +133,7 @@ async function autoSchedPanel(dept,name,m,reload){
    const off=G.users.filter(u=>!d.a.some(a=>a.uid===u.id)&&!d.v.some(v=>v.uid===u.id)).map(u=>u.name);
    return h('tr',{},h('td',{},new Date(d.day+'T00:00:00').toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit'})),h('td',{},WD[d.wd]+(d.hol?' · '+d.hol:'')),h('td',{},Object.entries(by).map(([k,v])=>`${k}: ${v.join(', ')}`).join(' · ')||'—'),h('td',{},d.v.map(v=>v.name).join(', ')||'—'),h('td',{},off.join(', ')||'—'))});
   const details=h('details',{class:'auto-details'},h('summary',{},`Ver horário dia a dia (${G.days.length} dias)`),h('div',{class:'sc'},h('table',{class:'tb'},h('tr',{},...['Dia','Semana','Turnos','Férias','Folgas'].map(x=>h('th',{},x))),...rows)));
-  prevWrap.replaceChildren(h('div',{class:'auto-preview-head'},h('h4',{},`Pré-visualização — ${m}`),G.ready?mkApply():null),chips,warn,h('small',{class:'auto-note'},manual?'Início da escala definido manualmente.':'Início da escala calculado automaticamente a partir do horário do mês anterior.'),h('p',{},'Dias e horas por colaborador:'),sum,details,...(G.ready?[h('p',{},mkApply())]:[h('small',{},'Define pelo menos uma necessidade de cobertura maior que 0 para poder aplicar.')]));
+  prevWrap.replaceChildren(h('div',{class:'auto-preview-head'},h('h4',{},`Pré-visualização — ${m}`),...(G.ready?[mkApply()]:[])),chips,warn,h('small',{class:'auto-note'},manual?'Início da escala definido manualmente.':'Início da escala calculado automaticamente a partir do horário do mês anterior.'),h('p',{},'Dias e horas por colaborador:'),sum,details,...(G.ready?[h('p',{},mkApply())]:[h('small',{},'Define pelo menos uma necessidade de cobertura maior que 0 para poder aplicar.')]));
  };
  const generate=async()=>{msg.textContent='A guardar e a gerar…';try{await saveRules();await saveTeam();G=await api(`autosched/${dept}?m=${m}`);drawPreview();setStep(3);msg.textContent='';step3.scrollIntoView({behavior:'smooth',block:'start'})}catch(x){msg.textContent=x.message;throw x}};
  const gen=btn('Gerar pré-visualização',generate);gen.className='primary';
@@ -149,7 +149,8 @@ function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date(
  const isChiefShift=s=>String(s.name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes('chefe');
  for(const a of D.av||[])if(a.d1<=ds&&a.d2>=ds)(avByUser[a.uid]=avByUser[a.uid]||[]).push(a);
  const custom=rows.filter(x=>x.type==='T'&&!D.sh.some(s=>s.start===x.start&&s.end===x.end)).map(x=>(D.us.find(u=>u.id===x.uid)||{}).name).filter(Boolean);
- const boxes={},shiftRows=[],folga=h('p',{class:'sum'}),avNote=h('div');
+ const boxes={},shiftRows=[],folga=h('p',{class:'sum'}),avNote=h('div'),status=h('small',{class:'auto-status'},'Guardado automaticamente');
+ let timer=null,lastKey='',chain=Promise.resolve();
  const refresh=()=>{
   const assigned=new Set();
   for(const sr of shiftRows)for(const b of sr.boxes)if(b.cb.checked)assigned.add(b.uid);
@@ -168,14 +169,19 @@ function dcal(id,name){const box=h('div'),ed=h('div'),auto=h('div'),td=new Date(
    if(vac.has(u.id))continue;
    const cb=h('input',{type:'checkbox'});
    cb.checked=rows.some(x=>x.uid===u.id&&x.type==='T'&&x.start===s.start&&x.end===s.end);
-   cb.onchange=()=>{if(cb.checked)(boxes[u.id]||[]).forEach(x=>{if(x!==cb)x.checked=false});refresh()};
+   cb.onchange=()=>{if(cb.checked)(boxes[u.id]||[]).forEach(x=>{if(x!==cb)x.checked=false});refresh();queue()};
    (boxes[u.id]=boxes[u.id]||[]).push(cb);
    sr.boxes.push({uid:u.id,cb});
   }
   shiftRows.push(sr);
  }
+ const payload=()=>{const a=[];for(const sr of shiftRows)for(const b of sr.boxes)if(b.cb.checked)a.push({uid:b.uid,shift:sr.shift.id});return a};
+ const saveNow=()=>{chain=chain.catch(()=>{}).then(async()=>{const k=JSON.stringify(payload());if(k===lastKey)return;status.textContent='A guardar…';try{await api('deptday/'+id,{day:ds,a:payload()});lastKey=k;status.textContent='Guardado automaticamente'}catch(x){status.textContent='Erro ao guardar: '+x.message;throw x}});return chain};
+ const queue=()=>{clearTimeout(timer);timer=setTimeout(()=>{saveNow().catch(()=>{})},350)};
+ const flush=async()=>{clearTimeout(timer);await saveNow()};
+ lastKey=JSON.stringify(payload());
  const shiftsEl=h('div',{class:'edit-shifts'},...shiftRows.map(sr=>h('div',{class:'edit-shift'},h('div',{class:'edit-shift-name'},h('b',{},sr.shift.name),` ${sr.shift.start}-${sr.shift.end}`),h('div',{class:'edit-people'},...(sr.boxes.length?sr.boxes.map(b=>{const u=D.us.find(x=>x.id===b.uid),bad=!u.chief&&(avByUser[u.id]||[]).some(a=>a.sh===sr.shift.id||a.sh==null);return h('label',{class:'edit-person'+(bad?' X':'')},b.cb,u.name)}):[h('small',{class:'auto-status'},isChiefShift(sr.shift)?'Sem chefe definido':'Sem colaboradores')])))));
- ed.replaceChildren(h('h4',{},`Dia ${ds}`),D.sh.length?shiftsEl:h('p',{},'Crie primeiro os turnos do departamento (abaixo).'),D.sh.length?folga:null,avNote,btn('Guardar dia',async()=>{const a=[];for(const sr of shiftRows)for(const b of sr.boxes)if(b.cb.checked)a.push({uid:b.uid,shift:sr.shift.id});await api('deptday/'+id,{day:ds,a});box.load()}),btn('Fechar',()=>ed.replaceChildren()));
+ ed.replaceChildren(h('h4',{},`Dia ${ds}`),D.sh.length?shiftsEl:h('p',{},'Crie primeiro os turnos do departamento (abaixo).'),...(D.sh.length?[folga]:[]),avNote,h('p',{},status,btn('Fechar',async()=>{await flush();ed.replaceChildren();box.load()})));
  refresh();
 };
 box.load=async()=>{try{D=await api(`deptmonth/${id}?m=${m}`);const by={};D.r.forEach(x=>(by[x.day]=by[x.day]||[]).push(x));const[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate(),f=(new Date(y,mo-1,1).getDay()+6)%7;
@@ -201,12 +207,38 @@ const utabs=()=>{const b=h('b',{hidden:''});U_BADGE=b;api('unread').then(d=>{b.t
 async function pRec(m){const d=await api('msgs');m.append(h('h2',{},'Recados da direção'),...(d.r.length?d.r.map(x=>h('div',{class:'card'+(x.seen?'':' J')},h('b',{},x.title),h('small',{},' '+dt(x.ts)),h('p',{class:'pre'},x.body))):[h('p',{},'Sem recados.')]));if(d.r.some(x=>!x.seen))api('msgs/readall',{}).then(()=>{if(U_BADGE){U_BADGE.textContent='';U_BADGE.hidden=true}}).catch(()=>{})}
 /* Design System secção 3.1/3.3: main + section + botão fixo .fixo-bottom
    Botão: ▶ Registar Entrada (verde, data-k="in") / ◼ Registar Saída (vermelho, data-k="out") */
+const b64uToU8=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+function notifCard(){
+ const box=h('div',{class:'card'}),body=h('div');
+ const draw=async()=>{
+  const supported='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+  if(!supported){body.replaceChildren(h('p',{},'Este dispositivo/browser não suporta notificações push.'));return}
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone,reg=await navigator.serviceWorker.ready.catch(()=>null),sub=reg?await reg.pushManager.getSubscription().catch(()=>null):null,perm=Notification.permission;
+  const activate=btn('Ativar notificações',async()=>{
+   if(perm==='denied')throw Error('As notificações estão bloqueadas. Ativa-as nas definições do browser.');
+   const p=await Notification.requestPermission();if(p!=='granted')throw Error('Permissão recusada');
+   const key=await api('pushkey');if(!key.key)throw Error('Notificações ainda não estão disponíveis');
+   const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToU8(key.key)});
+   await api('push/sub',{sub:s.toJSON()});draw();
+  });
+  activate.className='primary';
+  body.replaceChildren(...[
+   h('p',{},'Recebe avisos 5 minutos antes do turno, se faltar marcar o ponto, novos recados e formações.'),
+   h('p',{},'Estado: ',h('b',{},perm==='granted'&&sub?'Ativas':perm==='denied'?'Bloqueadas':'Desativadas')),
+   perm==='denied'?h('small',{class:'X'},'As notificações estão bloqueadas nas definições do browser.'):null,
+   (!standalone&&/iPhone|iPad|iPod/.test(navigator.userAgent))?h('small',{},'No iPhone/iPad, adiciona primeiro a app ao ecrã principal (Partilhar → Adicionar ao ecrã principal) para ativar notificações.'):null,
+   perm==='granted'&&sub?btn('Desativar notificações',async()=>{await api('push/unsub',{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe();draw()}):activate
+  ].filter(x=>x!=null&&x!==false));
+  if(perm==='granted'&&sub)api('push/sub',{sub:sub.toJSON()}).catch(()=>{});
+ };
+ box.append(h('b',{},'Notificações'),body);draw().catch(x=>body.replaceChildren(h('p',{class:'X'},x.message)));return box;
+}
 function pPonto(m){const st=h('p',{class:'today-status'}),b=h('button',{class:'big',type:'button','data-k':'in',onclick:async()=>{try{const g=await pos();const now=new Date();let at=null;try{const td=now.toLocaleDateString('sv-SE');const d=await api(`month/${me.id}?m=${td.slice(0,7)}`);const s=d.s?.[td];if(s&&s.type==='T'){if(b.dataset.k==='in'&&s.start){const sh=new Date(td+'T'+s.start+':00');if(Math.abs(now-sh)<=BUFFER_MIN*60000)at=sh.toISOString();}if(b.dataset.k==='out'&&s.end){const sh=new Date(td+'T'+s.end+':00');if(Math.abs(now-sh)<=BUFFER_MIN*60000)at=sh.toISOString();}}}catch{}await api('punch',{kind:b.dataset.k,lat:g.latitude,lng:g.longitude,acc:g.accuracy,...(at?{at}:{})});b.classList.add('confirmed');setTimeout(()=>b.classList.remove('confirmed'),700);await t();c.load()}catch(x){alert(x.message)}}}),c=cal(me.id,false);
  async function t(){const d=await api('today'),l=d.p.at(-1),k=l&&l.kind==='in'?'out':'in';b.dataset.k=k;b.textContent=k==='in'?'▶ Registar Entrada':'◼ Registar Saída';st.textContent=d.p.map(x=>(x.kind==='in'?'E ':'S ')+hm(x.ts)).join(' · ')||'Sem marcações hoje'}
  const vr=h('div'),a=h('input',{type:'date'}),z=h('input',{type:'date'});
  async function lv(){const d=await api('vr');vr.replaceChildren(h('p',{class:'sum'},vs(d.s)),...d.r.map(x=>h('div',{},`${x.d1} → ${x.d2}: ${{pend:'pendente',ok:'aprovado',no:'recusado',can:'cancelado'}[x.st]} `,x.st==='pend'&&btn('Cancelar',async()=>{await api(`vr/${x.id}/cancel`,{});lv()}))))}
  const jd=h('input',{type:'date',max:td0()}),jfile=h('input',{type:'file',accept:'image/*'}),jf=h('p',{},jd,jfile,btn('Enviar justificação',async()=>{if(!jd.value||!jfile.files[0])throw Error('Escolha o dia e a foto');const fd=new FormData();fd.append('day',jd.value);fd.append('file',await shrink(jfile.files[0]),'j.jpg');await api('justify',fd);jfile.value='';alert('Justificação enviada');c.load()}));
- m.append(h('section',{class:'active'},st,c,h('h3',{},'Justificar falta ou atraso'),jf,h('h3',{},'Pedir férias'),h('p',{},a,z,btn('Pedir',async()=>{await api('vr',{from:a.value,to:z.value});lv()})),vr),h('div',{class:'fixo-bottom'},b));t().catch(()=>{});lv().catch(()=>{})}
+ m.append(h('section',{class:'active'},st,c,h('h3',{},'Justificar falta ou atraso'),jf,h('h3',{},'Pedir férias'),h('p',{},a,z,btn('Pedir',async()=>{await api('vr',{from:a.value,to:z.value});lv()})),vr,notifCard()),h('div',{class:'fixo-bottom'},b));t().catch(()=>{});lv().catch(()=>{})}
 function user(){const changed=PAGE!=='u:'+UP;PAGE='u:'+UP;document.body.className='';let m=U_MAIN;if(!live(U_NAV)||!live(m)){U_NAV=utabs();U_MAIN=h('main',{class:'app-main'});show(head(),U_NAV,U_MAIN);m=U_MAIN}else{m=h('main',{class:'app-main'});swapMain(U_MAIN,m);U_MAIN=m}tabTo(U_NAV,UP);if(changed){revealTab(U_NAV);scrollTo(0,0)}U_BADGE&&(U_BADGE.hidden=!U_BADGE.textContent);if(UP==='ponto')pPonto(m);else(UP==='form'?pForm(m,false):UP==='av'?pAv(m):pRec(m)).catch(x=>alert(x.message))}
 const link=t=>prompt('Envie este link ao utilizador (válido 48h):',location.origin+location.pathname+'#invite='+t);
 let AP='inicio',TM=0;
@@ -278,7 +310,7 @@ async function pForm(m,adm){const td=new Date().toLocaleDateString('sv-SE');let 
   x.day<=td?h('p',{},f,btn('Enviar certificado',async()=>{const file=f.files[0];if(!file)throw Error('Escolha o ficheiro');let bl=file;if(file.type==='application/pdf'){if(file.size>5e5)throw Error('PDF até 500KB')}else bl=await shrink(file);const fd=new FormData();fd.append('tr',x.id);fd.append('file',bl,file.type==='application/pdf'?'c.pdf':'c.jpg');await api('certs',fd);reload()})):h('small',{},'O envio do certificado abre no dia da formação.'))},
  load=async()=>{D=(await api(`trainings?m=${mo}`)).r;const[y,k]=mo.split('-').map(Number),n=new Date(y,k,0).getDate(),f=(new Date(y,k-1,1).getDay()+6)%7,g=h('div',{class:'g'},...WD.map(x=>h('b',{},x)),...Array(f).fill(0).map(()=>h('i')));
   for(let i=1;i<=n;i++){const day=`${mo}-${String(i).padStart(2,'0')}`;g.append(h('div',{class:'d'+(adm?' dd':'')+(day===td?' now':''),onclick:()=>{if(adm)add(day)}},h('b',{},i),...D.filter(x=>x.day===day).map(x=>h('small',{class:'V'},when(x)+x.title))))}
-  ed.replaceChildren();box.replaceChildren(h('div',{class:'semana-header'},h('button',{class:'btn-seta',type:'button',onclick:()=>go(-1)},'‹'),h('div',{class:'semana-label'},mo),h('button',{class:'btn-seta',type:'button',onclick:()=>go(1)},'›')),g,btn('Descarregar calendário (.ics)',()=>saveAs(new Blob([ics(D)],{type:'text/calendar'}),`formacoes_${mo}.ics`)),adm?btn('Nova formação',()=>add(td)):null,ed,h('h3',{},'Formações do mês'),...(D.length?D.map(adm?at:ut):[h('p',{},'Sem formações neste mês.')]),adm?h('p',{},h('small',{},'Clique num dia do calendário para criar uma formação.')):null,adm?h('p',{},btn('Certificados sem formação associada',async()=>{if(orph.firstChild)orph.replaceChildren();else await showCerts(orph,'none','sem_formacao')}),orph):null)};
+  ed.replaceChildren();box.replaceChildren(...[h('div',{class:'semana-header'},h('button',{class:'btn-seta',type:'button',onclick:()=>go(-1)},'‹'),h('div',{class:'semana-label'},mo),h('button',{class:'btn-seta',type:'button',onclick:()=>go(1)},'›')),g,btn('Descarregar calendário (.ics)',()=>saveAs(new Blob([ics(D)],{type:'text/calendar'}),`formacoes_${mo}.ics`)),adm?btn('Nova formação',()=>add(td)):null,ed,h('h3',{},'Formações do mês'),...(D.length?D.map(adm?at:ut):[h('p',{},'Sem formações neste mês.')]),adm?h('p',{},h('small',{},'Clique num dia do calendário para criar uma formação.')):null,adm?h('p',{},btn('Certificados sem formação associada',async()=>{if(orph.firstChild)orph.replaceChildren();else await showCerts(orph,'none','sem_formacao')}),orph):null].filter(x=>x!=null&&x!==false))};
  m.append(h('h2',{},'Formações e certificados'),thWrap,box);await reload()}
 const csvc=v=>{let s=String(v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 async function pResumo(m){const mi=h('input',{type:'month',value:td0().slice(0,7)}),fd=h('select',{onchange:()=>draw()}),box=h('div');let D={rows:[],depts:[]};
@@ -348,7 +380,7 @@ async function pRecados(m){const[u,dp]=await Promise.all([api('users'),api('dept
  to.addEventListener('change',()=>pick.replaceChildren(...(to.value==='dept'?dp.r.map(x=>chk(x.name,x.id)):to.value==='users'?u.users.filter(x=>x.role==='user'&&x.active).map(x=>chk(x.name,x.id)):[])));
  const lh=async()=>{const d=await api('msgsent');hist.replaceChildren(h('h3',{},'Enviados'),...d.r.map(x=>h('div',{class:'card'},h('b',{},x.title),h('small',{},` ${dt(x.ts)} · lido por ${x.r}/${x.n} `),btn('Apagar',async()=>{if(confirm('Apagar recado?')){await api(`msgs/${x.id}/del`,{});lh()}}),h('p',{class:'pre'},x.body))))};
  m.append(h('h2',{},'Recados da direção'),h('div',{class:'compose'},t,b,to,pick,btn('Enviar',async()=>{const ids=[...pick.querySelectorAll('input:checked')].map(i=>Number(i.value)),d=await api('msgs',{title:t.value,body:b.value,to:to.value,ids});alert(`Enviado a ${d.n} pessoa(s)`);t.value=b.value='';lh()})),hist);await lh()}
-async function start(){const k='h:'+me.id,snap=sessionStorage.getItem(k),go=()=>{me.role==='admin'?admin():user();PRE={}};
+async function start(){const tab=new URLSearchParams(location.search).get('tab');if(tab&&/^(ponto|form|av|rec)$/.test(tab))UP=tab;const k='h:'+me.id,snap=sessionStorage.getItem(k),go=()=>{if(tab&&me.role!=='admin'){UP=tab;user()}else me.role==='admin'?admin():user();PRE={}};
  if(snap){try{PRE=JSON.parse(snap)}catch{PRE={}}go()}
  try{const f=await api(me.role==='admin'?'adminhome':'home?m='+new Date().toLocaleDateString('sv-SE').slice(0,7)),j=JSON.stringify(f);if(f.who){Object.assign(me,f.who);sessionStorage.setItem('u',JSON.stringify(me))}
   if(j!==snap){sessionStorage.setItem(k,j);const a=document.activeElement;if(!snap||!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))){PRE=f;go()}}}catch(x){if(!snap)alert(x.message)}}
