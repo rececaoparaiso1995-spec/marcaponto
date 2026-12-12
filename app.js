@@ -34,13 +34,13 @@ async function flushOps(){
 }
 addEventListener('pagehide',()=>{if(!OQ.ops.length||OQ.sending||!tok)return;const b=OQ.ops.splice(0,50);fetch(`${API}/api/batch`,{method:'POST',headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify({ops:b.map(x=>({id:x.id,path:x.path,body:x.body}))}),keepalive:true}).catch(()=>{})});
 /* Topo: wordmark + quem está autenticado + ações (DeskFlow topbar) */
-const head=()=>h('header',{class:'top'},h('div',{class:'who'},brand(),h('div',{class:'who-txt'},h('div',{class:'user-name'},me.name),h('div',{class:'user-sub'},me.role==='admin'?'Administrador • Todos os departamentos':(me.chief?'Chefe • ':'Colaborador • ')+(me.dn||'Sem departamento')))),h('div',{class:'top-extra'},btn('Mudar password',()=>pw(start)),btn('Sair',async()=>{await api('logout',{}).catch(()=>{});out()})));
+const head=()=>h('header',{class:'top'},h('div',{class:'who'},brand(),h('div',{class:'who-txt'},h('div',{class:'user-name'},me.name),h('div',{class:'user-sub'},me.role==='admin'?'Administrador • Todos os departamentos':(me.chief?'Chefe • ':'Colaborador • ')+(me.dn||'Sem departamento')))),h('div',{class:'top-extra'},btn('Mudar password',()=>pw(start)),btn('Legal',()=>window.PontoLegal&&window.PontoLegal.abrir()),btn('Sair',async()=>{await api('logout',{}).catch(()=>{});out()})));
 const pwf=e=>h('div',{class:'pw'},e,h('button',{type:'button',onclick:ev=>{const s=e.type==='password';e.type=s?'text':'password';ev.target.textContent=s?'Ocultar':'Mostrar'}},'Mostrar')),
  gen=()=>{const A='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';return [...crypto.getRandomValues(new Uint8Array(12))].map(x=>A[x%A.length]).join('')};
 function pw(back){PAGE='pw';const o=h('input',{type:'password',placeholder:'Password atual',autocomplete:'current-password',required:''}),n=h('input',{type:'password',placeholder:'Nova (mín. 8)',minlength:8,maxlength:200,required:'',autocomplete:'new-password'}),n2=h('input',{type:'password',placeholder:'Repetir nova',required:'',autocomplete:'new-password'});
  show(head(),h('h3',{},'Mudar password'),h('form',{onsubmit:async e=>{e.preventDefault();if(n.value!==n2.value)return alert('Passwords diferentes');try{await api('password',{old:o.value,new:n.value});alert('Password alterada');back()}catch(x){alert(x.message)}}},pwf(o),pwf(n),pwf(n2),h('button',{},'Guardar')),btn('Voltar',back))}
 function login(){PAGE='auth';document.body.className='';const c=h('input',{placeholder:'Código de 6 dígitos',inputmode:'numeric',maxlength:7,autocomplete:'one-time-code',hidden:''});const u=h('input',{placeholder:'Utilizador',autocomplete:'username',required:'',maxlength:40}),p=h('input',{type:'password',placeholder:'Password',autocomplete:'current-password',required:'',maxlength:200});
- show(h('div',{class:'auth'},brand(),h('h1',{},'Bem-vindo de volta'),h('p',{class:'auth-sub'},'Entre com a sua conta de trabalho.'),h('form',{onsubmit:async e=>{e.preventDefault();try{const d=await api('login',{username:u.value,password:p.value,code:c.value});if(d.need2fa){c.hidden=false;c.focus();return}tok=d.token;sessionStorage.setItem('t',tok);me=d.user;sessionStorage.setItem('u',JSON.stringify(me));start()}catch(x){alert(x.message)}}},u,pwf(p),c,h('button',{class:'primary wide',type:'submit'},'Entrar'))))}
+ show(h('div',{class:'auth'},brand(),h('h1',{},'Bem-vindo de volta'),h('p',{class:'auth-sub'},'Entre com a sua conta de trabalho.'),h('form',{onsubmit:async e=>{e.preventDefault();try{const d=await api('login',{username:u.value,password:p.value,code:c.value});if(d.need2fa){c.hidden=false;c.focus();return}tok=d.token;sessionStorage.setItem('t',tok);me=d.user;sessionStorage.setItem('u',JSON.stringify(me));start()}catch(x){alert(x.message)}}},u,pwf(p),c,h('button',{class:'primary wide',type:'submit'},'Entrar')),h('a',{class:'auth-legal',href:'legal.html',target:'_blank',rel:'noopener'},'Documentos legais')))}
 function activate(t){PAGE='activate';const p=h('input',{type:'password',placeholder:'Nova password (mín. 8)',minlength:8,maxlength:200,required:'',autocomplete:'new-password'}),p2=h('input',{type:'password',placeholder:'Repetir',required:'',autocomplete:'new-password'});
  show(h('div',{class:'auth'},brand(),h('h1',{},'Definir password'),h('p',{class:'auth-sub'},'Escolha a password da sua conta.'),h('form',{onsubmit:async e=>{e.preventDefault();if(p.value!==p2.value)return alert('Passwords diferentes');try{await api('activate',{token:t,password:p.value});alert('Password definida. Faça login.');login()}catch(x){alert(x.message)}}},pwf(p),pwf(p2),h('button',{class:'primary wide',type:'submit'},'Guardar'))))}
 const wd=(a,b,ho={})=>{let n=0;for(let t=Date.parse(a);t<=Date.parse(b);t+=864e5){const d=new Date(t).getUTCDay();if(d>0&&d<6&&!ho[new Date(t).toISOString().slice(0,10)])n++}return n},vs=s=>s?`Férias ${new Date().getFullYear()}: ${s.tot} dias · gozados ${s.used} · marcados ${s.plan} · restantes ${s.tot-s.used-s.plan}`:'',fmt=m=>`${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}`,td0=()=>new Date().toLocaleDateString('sv-SE'),WD='Seg Ter Qua Qui Sex Sáb Dom'.split(' '),mins=x=>{const[a,b]=x.split(':');return a*60+ +b},dt=t=>new Date(t).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}),safe=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.-]+/g,'_').slice(0,60);
@@ -57,26 +57,26 @@ async function shrink(f){const b=await createImageBitmap(f),s=Math.min(1,1280/Ma
    Design System secção 4.3: vista de 7 dias compactos (admin, detalhe do utilizador)
    Navegação ‹ › avança/recua STEP dias. Mantém toda a lógica: faltas, atrasos,
    justificações, feriados, horas por dia, edição admin, fotos. */
-function cal(uid,adm){const box=h('div'),td=new Date().toLocaleDateString('sv-SE'),STEP=adm?7:5;
+function cal(uid,adm){const box=h('div'),td=new Date().toLocaleDateString('sv-SE'),mq=matchMedia('(max-width: 480px)'),STEP=()=>adm?7:(mq.matches?4:5);
  let start=td;
  if(adm){const w=new Date(td+'T00:00:00');w.setDate(w.getDate()-w.getDay());start=w.toLocaleDateString('sv-SE')}
- const label=()=>{const A=new Date(start+'T00:00:00'),B=new Date(A);B.setDate(B.getDate()+STEP-1);
+ const label=()=>{const A=new Date(start+'T00:00:00'),B=new Date(A);B.setDate(B.getDate()+STEP()-1);
   const f=d=>d.getDate()+' '+d.toLocaleDateString('pt-PT',{month:'short'}).replace('.','');
   return f(A)+' – '+f(B)+' '+B.getFullYear()};
- const go=n=>{const d=new Date(start+'T00:00:00');d.setDate(d.getDate()+n*STEP);start=d.toLocaleDateString('sv-SE');box.load()};
+ const go=n=>{const d=new Date(start+'T00:00:00');d.setDate(d.getDate()+n*STEP());start=d.toLocaleDateString('sv-SE');box.load()};
  const just=ds=>{const i=h('input',{type:'file',accept:'image/*',onchange:async()=>{try{const f=i.files[0];if(!f)return;const fd=new FormData();fd.append('day',ds);fd.append('file',await shrink(f),'j.jpg');await api('justify',fd);box.load()}catch(x){alert(x.message)}}});i.click()};
  const photo=async id=>{const u=URL.createObjectURL(await api('justif/'+id,null,true));document.body.append(h('img',{class:'ph',src:u,onclick:e=>{e.target.remove();URL.revokeObjectURL(u)}}))};
  const edit=async(ds,p)=>{const cur=[];for(let i=0;i<p.length;i+=2)cur.push(hm(p[i].ts)+'-'+(p[i+1]?hm(p[i+1].ts):''));
    const v=prompt(`Marcações de ${ds}: entrada-saída (ex: 09:00-13:00 14:00-18:00). Vazio apaga tudo.`,cur.join(' '));if(v===null)return;
    const list=[];for(const pr of v.trim().split(/\s+/).filter(Boolean)){const[e,x]=pr.split('-');list.push({kind:'in',time:e});if(x)list.push({kind:'out',time:x})}
    await api('punches/'+uid,{day:ds,p:list});box.load()};
- box.load=async()=>{try{const days=[];{const d0=new Date(start+'T00:00:00');for(let i=0;i<STEP;i++){const d=new Date(d0);d.setDate(d.getDate()+i);days.push(d.toLocaleDateString('sv-SE'))}}
+ box.load=async()=>{try{const days=[];{const d0=new Date(start+'T00:00:00');for(let i=0;i<STEP();i++){const d=new Date(d0);d.setDate(d.getDate()+i);days.push(d.toLocaleDateString('sv-SE'))}}
   const months=[...new Set(days.map(x=>x.slice(0,7)))];
   const res=await Promise.all(months.map(m=>api(`month/${uid}?m=${m}`)));
   const D={s:{},p:[],j:{},ho:{},hr:{w:{},i:[]}};
   res.forEach(x=>{Object.assign(D.s,x.s||{});D.p.push(...(x.p||[]));Object.assign(D.j,x.j||{});Object.assign(D.ho,x.ho||{});const H=x.hr||{};Object.assign(D.hr.w,H.w||{});D.hr.i.push(...(H.i||[]))});
   const hr0=res[0].hr||{mt:0,mx:0,b:0},hs0=res[0].hs||{esc:0,done:0};
-  const g=h('div',{class:adm?'cal-7dias':'cal-5dias'});
+  const g=h('div',{class:adm?'cal-7dias':(mq.matches?'cal-4dias':'cal-5dias')});
   for(const ds of days){const s=D.s[ds],p=D.p.filter(x=>x.day===ds),j=D.j[ds],miss=s&&s.type==='T'&&ds<td&&!p.length,late=!!(s&&s.type==='T'&&s.start&&p[0]&&p[0].kind==='in'&&mins(hm(p[0].ts))-mins(s.start)>5);
    const dt=new Date(ds+'T00:00:00'),st=(miss?(j?'J':'X'):late?(j?'J':'L'):'')+(ds===td?' now':'');
    g.append(h('div',{class:(adm?'dia-compacto':'dia-semana')+(D.ho[ds]?' H':'')+(st?' '+st:'')},
@@ -94,6 +94,8 @@ function cal(uid,adm){const box=h('div'),td=new Date().toLocaleDateString('sv-SE
   box.replaceChildren(h('p',{class:'sum'},`Este mês: ${fmt(hr0.mt)} trabalhadas · ${fmt(hr0.mx)} extra · Banco de horas: ${fmt(hr0.b)} · Feriados ${new Date().getFullYear()}: ${hs0.esc} a trabalhar, ${hs0.done} trabalhados`),
    h('div',{class:adm?'semana-header-compacta':'semana-header'},h('button',{class:adm?'btn-seta-compacto':'btn-seta',id:adm?'btn7-ant':'btn5-ant',type:'button',onclick:()=>go(-1)},'‹'),h('div',{class:adm?'semana-label-compacta':'semana-label'},label()),h('button',{class:adm?'btn-seta-compacto':'btn-seta',id:adm?'btn7-prox':'btn5-prox',type:'button',onclick:()=>go(1)},'›')),
    g)}catch(x){alert(x.message)}};
+ const onMq=()=>{if(box.isConnected)box.load()};
+ mq.addEventListener?mq.addEventListener('change',onMq):mq.addListener(onMq);
  box.load();return box}
 async function autoSchedPanel(dept,name,m,reload){
  const box=h('div'),msg=h('small',{class:'auto-msg'});
@@ -264,7 +266,7 @@ function pPonto(m){const st=h('p',{class:'today-status'}),c=cal(me.id,false),b=h
  const drawVr=()=>vr.replaceChildren(h('p',{class:'sum'},vs(vrData.s)),...vrData.r.map(x=>h('div',{},`${x.d1} → ${x.d2}: ${{pend:'pendente',ok:'aprovado',no:'recusado',can:'cancelado'}[x.st]}${x.pending?' (a guardar)':''} `,x.st==='pend'&&!x.pending?btn('Cancelar',async()=>{const old=x.st;x.st='can';drawVr();try{await qop(`vr/${x.id}/cancel`,{});await lv()}catch(e){x.st=old;drawVr();alert(e.message)}}):null)));
  async function lv(){vrData=await api('vr');drawVr()}
  const jd=h('input',{type:'date',max:td0()}),jfile=h('input',{type:'file',accept:'image/*'}),jmsg=h('small'),jf=h('p',{},jd,jfile,btn('Enviar justificação',async()=>{if(!jd.value||!jfile.files[0])throw Error('Escolha o dia e a foto');jmsg.textContent='A enviar justificação…';try{const fd=new FormData();fd.append('day',jd.value);fd.append('file',await shrink(jfile.files[0]),'j.jpg');await api('justify',fd);jfile.value='';jmsg.textContent='Justificação enviada';await c.load()}catch(e){jmsg.textContent='Erro: '+e.message;throw e}}),jmsg);
- m.append(h('section',{class:'active'},st,c,notifCard(),h('h3',{},'Justificar falta ou atraso'),jf,h('h3',{},'Pedir férias'),h('p',{},a,z,btn('Pedir',async()=>{const from=a.value,to=z.value||a.value;if(!from)throw Error('Escolha a data de início');if(to<from)throw Error('Datas inválidas');const temp={id:'tmp-'+opid(),d1:from,d2:to,st:'pend',pending:true};vrData={...vrData,r:[temp,...vrData.r]};drawVr();a.value=z.value='';try{await qop('vr',{from,to});await lv()}catch(x){vrData={...vrData,r:vrData.r.filter(r=>r!==temp)};drawVr();alert(x.message)}})),vr),h('div',{class:'fixo-bottom'},b));t().catch(()=>{});lv().catch(()=>{})}
+ m.append(h('section',{class:'active'},st,c,h('div',{class:'cal-actions'},h('button',{type:'button',class:'mm-open',onclick:()=>deptMonth(me.dept,me.dn||'Departamento')},'Ver mês completo do departamento')),notifCard(),h('h3',{},'Justificar falta ou atraso'),jf,h('h3',{},'Pedir férias'),h('p',{},a,z,btn('Pedir',async()=>{const from=a.value,to=z.value||a.value;if(!from)throw Error('Escolha a data de início');if(to<from)throw Error('Datas inválidas');const temp={id:'tmp-'+opid(),d1:from,d2:to,st:'pend',pending:true};vrData={...vrData,r:[temp,...vrData.r]};drawVr();a.value=z.value='';try{await qop('vr',{from,to});await lv()}catch(x){vrData={...vrData,r:vrData.r.filter(r=>r!==temp)};drawVr();alert(x.message)}})),vr),h('div',{class:'fixo-bottom'},b));t().catch(()=>{});lv().catch(()=>{})}
 function user(){const changed=PAGE!=='u:'+UP;PAGE='u:'+UP;document.body.className='';let m=U_MAIN;if(!live(U_NAV)||!live(m)){U_NAV=utabs();U_MAIN=h('main',{class:'app-main'});show(head(),U_NAV,U_MAIN);m=U_MAIN}else{m=h('main',{class:'app-main'});swapMain(U_MAIN,m);U_MAIN=m}tabTo(U_NAV,UP);if(changed){revealTab(U_NAV);scrollTo(0,0)}U_BADGE&&(U_BADGE.hidden=!U_BADGE.textContent);if(UP==='ponto')pPonto(m);else(UP==='form'?pForm(m,false):UP==='av'?pAv(m):pRec(m)).catch(x=>alert(x.message))}
 const link=t=>prompt('Envie este link ao utilizador (válido 48h):',location.origin+location.pathname+'#invite='+t);
 let AP='inicio',TM=0;
@@ -278,7 +280,7 @@ function admin(){clearInterval(TM);const A=me.role==='admin';if(!A&&!me.chief)re
   A_BADGE=h('b',{hidden:''});
   A_NAV=h('nav',{class:'side-nav',id:'adminTabs'},...items.map(([k,t])=>h('button',{class:k===AP?'active':'','data-page':k,onclick:()=>{if(k==='_me'){UP='ponto';user()}else{AP=k;admin()}}},ico(k==='_me'?'clock':'list'),t,k==='ferias'?A_BADGE:null)));
   A_MAIN=h('div',{class:'admin-main',id:'adminMain'});main=A_MAIN;
-  show(h('div',{class:'shell'},h('aside',{class:'side'},h('div',{class:'side-brand'},brand()),A_NAV,h('div',{class:'side-foot'},h('div',{class:'user-name'},me.name),h('div',{class:'user-sub'},me.role==='admin'?'Administrador':(me.chief?'Chefe • ':'Colaborador • ')+(me.dn||'Sem departamento')),h('div',{class:'side-actions'},btn('Mudar password',()=>pw(start)),btn('Sair',async()=>{await api('logout',{}).catch(()=>{});out()})))),h('div',{class:'main-col'},main)));
+  show(h('div',{class:'shell'},h('aside',{class:'side'},h('div',{class:'side-brand'},brand()),A_NAV,h('div',{class:'side-foot'},h('div',{class:'user-name'},me.name),h('div',{class:'user-sub'},me.role==='admin'?'Administrador':(me.chief?'Chefe • ':'Colaborador • ')+(me.dn||'Sem departamento')),h('div',{class:'side-actions'},btn('Mudar password',()=>pw(start)),btn('Legal',()=>window.PontoLegal&&window.PontoLegal.abrir()),btn('Sair',async()=>{await api('logout',{}).catch(()=>{});out()})))),h('div',{class:'main-col'},main)));
  }else{
   main=h('div',{class:'admin-main',id:'adminMain'});
   swapMain(A_MAIN,main);A_MAIN=main;
@@ -314,6 +316,52 @@ function openDept(id,name){
  const esc=e=>{if(e.key==='Escape')close()};
  modal.append(h('div',{class:'modal-head'},h('h3',{},name),h('button',{type:'button',class:'modal-close',onclick:close,'aria-label':'Fechar'},'✕')),dcal(id,name,true));
  back.append(modal);back.addEventListener('click',e=>{if(e.target===back)close()});addEventListener('keydown',esc);document.body.classList.add('modal-open');document.body.append(back);
+}
+function deptMonth(id,name){
+ const back=h('div',{class:'modal-backdrop',role:'presentation'}),modal=h('div',{class:'modal',role:'dialog','aria-modal':'true','aria-label':'Horário do mês de '+name}),body=h('div');
+ let m=new Date().toLocaleDateString('sv-SE').slice(0,7);
+ const close=()=>{back.remove();document.body.classList.remove('modal-open');removeEventListener('keydown',esc)};
+ const esc=e=>{if(e.key==='Escape')close()};
+ const label=()=>{const[y,mo]=m.split('-').map(Number),s=new Date(y,mo-1,1).toLocaleDateString('pt-PT',{month:'long',year:'numeric'});return s.charAt(0).toUpperCase()+s.slice(1)};
+ const go=n=>{const[y,mo]=m.split('-').map(Number),d=new Date(y,mo-1+n,1);m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');load()};
+ const isChiefShift=s=>/chefe/i.test(s.name.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+ const load=async()=>{
+  const D=await api(`deptview/${id}?m=${m}`),by={};D.r.forEach(x=>(by[x.day]=by[x.day]||[]).push(x));
+  const td=new Date().toLocaleDateString('sv-SE'),[y,mo]=m.split('-').map(Number),n=new Date(y,mo,0).getDate(),f=(new Date(y,mo-1,1).getDay()+6)%7;
+  const shifts=[...D.sh].sort((a,b)=>String(a.start).localeCompare(String(b.start))),usById={};D.us.forEach(u=>usById[u.id]=u);
+  const rowsFor=L=>{
+   const vac=L.filter(x=>x.type==='V').map(x=>x.name),group=shifts.map(()=>[]),extra=[];
+   for(const x of L){if(x.type!=='T')continue;const u=usById[x.uid],chief=!!(u&&u.chief);
+    let idx=shifts.findIndex(s=>s.start===x.start&&s.end===x.end&&(chief?isChiefShift(s):!isChiefShift(s)));
+    if(idx<0)idx=shifts.findIndex(s=>s.start===x.start&&s.end===x.end);
+    if(idx>=0)group[idx].push(x.name);else extra.push(`${x.name} ${x.start||''}-${x.end||''}`)}
+   const rows=[];shifts.forEach((s,i)=>{if(group[i].length)rows.push(h('small',{class:'mm-shift'},h('span',{},s.name),group[i].join(', ')))});
+   if(extra.length)rows.push(h('small',{class:'mm-shift'},'Turno ',extra.join(', ')));
+   return {rows,vac};
+  };
+  const nav=h('div',{class:'semana-header'},h('button',{class:'btn-seta',type:'button',onclick:()=>go(-1),'aria-label':'Mês anterior'},'‹'),h('div',{class:'semana-label'},label()),h('button',{class:'btn-seta',type:'button',onclick:()=>go(1),'aria-label':'Mês seguinte'},'›'));
+  const legend=h('div',{class:'mm-legend'},...shifts.map(s=>h('span',{},h('b',{},s.name),' ',s.start,'–',s.end)));
+  let view;
+  if(matchMedia('(max-width: 480px)').matches){
+   const list=h('div',{class:'mm-list'});
+   for(let i=1;i<=n;i++){
+    const ds=`${m}-${String(i).padStart(2,'0')}`,{rows,vac}=rowsFor(by[ds]||[]),dt=new Date(ds+'T00:00:00');
+    list.append(h('div',{class:'mm-day'+(ds===td?' now':'')},h('div',{class:'mm-daynum'},h('b',{},i),h('small',{},['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][dt.getDay()])),h('div',{class:'mm-daybody'},...(rows.length?rows:[h('small',{class:'mm-empty'},'Sem horário')]),...(vac.length?[h('small',{class:'mm-vac'},'Férias: '+vac.join(', '))]:[]))));
+   }
+   view=list;
+  }else{
+   const g=h('div',{class:'g w'},...'Seg Ter Qua Qui Sex Sáb Dom'.split(' ').map(x=>h('b',{},x)),...Array(f).fill(0).map(()=>h('i')));
+   for(let i=1;i<=n;i++){
+    const ds=`${m}-${String(i).padStart(2,'0')}`,{rows,vac}=rowsFor(by[ds]||[]);
+    g.append(h('div',{class:'d'+(ds===td?' now':'')},h('b',{},i),...rows,...(vac.length?[h('small',{class:'mm-vac'},'Férias: '+vac.join(', '))]:[])));
+   }
+   view=h('div',{class:'sc'},g);
+  }
+  body.replaceChildren(nav,legend,view);
+ };
+ modal.append(h('div',{class:'modal-head'},h('h3',{},name),h('button',{type:'button',class:'modal-close',onclick:close,'aria-label':'Fechar'},'✕')),body);
+ back.append(modal);back.addEventListener('click',e=>{if(e.target===back)close()});addEventListener('keydown',esc);document.body.classList.add('modal-open');document.body.append(back);
+ load().catch(x=>alert(x.message));
 }
 async function pDepts(m){const[d,e]=await Promise.all([api('users'),api('depts')]),dn=h('input',{placeholder:'Novo departamento',maxlength:40}),list=h('div');
  const draw=(ds,us)=>list.replaceChildren(...ds.map(x=>h('div',{class:'card'},h('b',{},`${x.name} (${us.filter(u=>u.dept===x.id).length} utilizadores) `),btn('Ver horário',()=>openDept(x.id,x.name)),btn('Apagar dept.',async()=>{if(confirm('Apagar departamento? Os utilizadores ficam sem departamento.')){await api(`depts/${x.id}/del`,{});ref()}}))));
@@ -415,7 +463,7 @@ async function pRecados(m){const[u,dp]=await Promise.all([api('users'),api('dept
  to.addEventListener('change',()=>pick.replaceChildren(...(to.value==='dept'?dp.r.map(x=>chk(x.name,x.id)):to.value==='users'?u.users.filter(x=>x.role==='user'&&x.active).map(x=>chk(x.name,x.id)):[])));
  const lh=async()=>{const d=await api('msgsent');hist.replaceChildren(h('h3',{},'Enviados'),...d.r.map(x=>h('div',{class:'card'},h('b',{},x.title),h('small',{},` ${dt(x.ts)} · lido por ${x.r}/${x.n} `),btn('Apagar',async()=>{if(confirm('Apagar recado?')){await api(`msgs/${x.id}/del`,{});lh()}}),h('p',{class:'pre'},x.body))))};
  m.append(h('h2',{},'Recados da direção'),h('div',{class:'compose'},t,b,to,pick,btn('Enviar',async()=>{const ids=[...pick.querySelectorAll('input:checked')].map(i=>Number(i.value)),d=await api('msgs',{title:t.value,body:b.value,to:to.value,ids});alert(`Enviado a ${d.n} pessoa(s)`);t.value=b.value='';lh()})),hist);await lh()}
-async function start(){const tab=new URLSearchParams(location.search).get('tab');if(tab&&/^(ponto|form|av|rec)$/.test(tab))UP=tab;const k='h:'+me.id,snap=sessionStorage.getItem(k),go=()=>{if(tab&&me.role!=='admin'){UP=tab;user()}else me.role==='admin'?admin():user();PRE={}};
+async function start(){if(window.PontoLegal&&!window.PontoLegal.aceitou(me.id))return window.PontoLegal.gate(me.id,start);const tab=new URLSearchParams(location.search).get('tab');if(tab&&/^(ponto|form|av|rec)$/.test(tab))UP=tab;const k='h:'+me.id,snap=sessionStorage.getItem(k),go=()=>{if(tab&&me.role!=='admin'){UP=tab;user()}else me.role==='admin'?admin():user();PRE={}};
  if(snap){try{PRE=JSON.parse(snap)}catch{PRE={}}go()}
  try{const f=await api(me.role==='admin'?'adminhome':'home?m='+new Date().toLocaleDateString('sv-SE').slice(0,7)),j=JSON.stringify(f);if(f.who){Object.assign(me,f.who);sessionStorage.setItem('u',JSON.stringify(me))}
   if(j!==snap){sessionStorage.setItem(k,j);const a=document.activeElement;if(!snap||!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))){PRE=f;go()}}}catch(x){if(!snap)alert(x.message)}}
