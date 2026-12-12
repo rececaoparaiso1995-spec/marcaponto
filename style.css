@@ -1096,3 +1096,15 @@ table td > select { width: auto; min-width: 150px; max-width: 220px; }
   .tabs button.active { animation: none; }
   .tabs button { overflow: hidden; text-overflow: ellipsis; }
 }
+/* Modal do horário do departamento */
+body.modal-open { overflow: hidden; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-start; justify-content: center; padding: 24px; background: rgb(16 24 40 / 0.45); overflow-y: auto; }
+.modal { width: min(1100px, 100%); max-height: calc(100dvh - 48px); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 24px 80px -24px rgb(16 24 40 / 0.35); padding: 20px; }
+.modal-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -20px -20px 16px; padding: 16px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.modal-head h3 { margin: 0; font-size: 18px; }
+.modal-close { width: 36px; min-height: 36px; padding: 0; border-radius: 50%; font-size: 18px; }
+@media (max-width: 720px) {
+  .modal-backdrop { padding: 0; align-items: stretch; }
+  .modal { width: 100%; max-height: 100dvh; border-radius: 0; border: 0; padding: 14px; }
+  .modal-head { margin: -14px -14px 14px; padding: 14px; }
+}
